@@ -1,0 +1,46 @@
+[
+  {
+    "uniqueName": "/Test/Mods/SharpenedEdge",
+    "name": "Sharpened Edge",
+    "type": "Melee Mod",
+    "rarity": "Rare",
+    "polarity": "madurai",
+    "levelStats": [{ "stats": ["+10% Damage"] }, { "stats": ["+20% Damage"] }],
+    "introduced": { "name": "Update 2.1", "parent": "2.0", "date": "2020-02-10" },
+    "drops": [
+      { "location": "Test Raider", "chance": 0.5 },
+      { "location": "Moon/Crater (Defense), Rotation C", "chance": 2.25 },
+      { "location": "Moon/Crater (Defense), Rotation C", "chance": 1 }
+    ]
+  },
+  {
+    "uniqueName": "/Test/Mods/Beginner/SharpenedEdgeBeginner",
+    "name": "Sharpened Edge",
+    "introduced": { "name": "Update 2.0", "parent": "2.0", "date": "2020-01-01" },
+    "drops": [{ "location": "Test Raider", "chance": 5 }]
+  },
+  {
+    "uniqueName": "/Test/Mods/SteadyAim",
+    "name": "Steady Aim",
+    "type": "Primary Mod",
+    "rarity": "Common",
+    "introduced": { "name": "Update 2.0", "parent": "2.0", "date": "2020-01-15" },
+    "drops": [
+      { "location": "Test Raider", "chance": 12 },
+      { "location": "Test Guild, Rank Two", "chance": 100 },
+      { "location": "Duviri/Endless: Tier 1 (Normal)", "chance": null }
+    ]
+  },
+  {
+    "uniqueName": "/Test/Mods/Starter",
+    "name": "Starter Plating",
+    "type": "Warframe Mod",
+    "rarity": "Common",
+    "introduced": { "name": "Vanilla", "date": "2012-10-25" }
+  },
+  {
+    "uniqueName": "/Test/Mods/Upcoming",
+    "name": "Upcoming Mod",
+    "introduced": { "name": "TBA", "parent": "0.0", "date": "0000-00-00" }
+  }
+]

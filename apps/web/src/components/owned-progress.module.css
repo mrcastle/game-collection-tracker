@@ -1,0 +1,16 @@
+.progress {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: 6px;
+}
+
+.progress progress {
+  width: 120px;
+  height: 6px;
+  accent-color: var(--ok);
+}
+
+.label {
+  color: var(--muted);
+}

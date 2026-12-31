@@ -1,0 +1,29 @@
+{
+  "name": "@gct/api",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#*": "./src/*"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch src/server.ts",
+    "start": "node --env-file-if-exists=.env src/server.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env src/scripts/migrate.ts",
+    "data:fetch": "node --env-file-if-exists=.env src/scripts/fetch-warframe-data.ts",
+    "data:import": "node --env-file-if-exists=.env src/scripts/import-warframe-data.ts"
+  },
+  "dependencies": {
+    "@fastify/swagger": "^9.10.0",
+    "@gct/contracts": "*",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.10",
+    "fastify-type-provider-zod": "^7.0.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11"
+  }
+}

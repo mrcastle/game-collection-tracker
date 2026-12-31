@@ -1,0 +1,7 @@
+.input {
+  min-width: 320px;
+}
+
+.muted {
+  color: var(--muted);
+}

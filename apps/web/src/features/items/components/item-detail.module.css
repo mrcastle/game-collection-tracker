@@ -1,0 +1,44 @@
+.detail h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.detail h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+
+.detail ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.facts {
+  display: grid;
+  gap: 2px;
+  margin: 12px 0 0;
+}
+
+.facts div {
+  display: flex;
+  gap: 8px;
+}
+
+.facts dt {
+  min-width: 80px;
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.detail .links {
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.muted {
+  color: var(--muted);
+}

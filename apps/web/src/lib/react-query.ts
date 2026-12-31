@@ -1,0 +1,12 @@
+import { QueryClient } from '@tanstack/react-query';
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: 60_000, refetchOnWindowFocus: false, retry: 1 },
+    },
+  });
+}
+
+/** Every query for a game starts with this key, so one invalidation refreshes all of them. */
+export const gameKey = (game: string) => ['games', game] as const;

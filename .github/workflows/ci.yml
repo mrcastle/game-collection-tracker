@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+  schedule:
+    - cron: '0 7 * * 1' # weekly, to catch new CVEs in unchanged lockfiles
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    permissions:
+      contents: read
+      actions: read # zizmor online audits
+      pull-requests: write # report comment
+    uses: mrcastle/ci-workflows/.github/workflows/node.yml@957cc026235c28943ce29165d0e6fc8dc88e47da # v1.0.1
+    with:
+      node-version-file: .nvmrc
+      lint: npm run lint
+      typecheck: npm run typecheck
+      test: npm test
+      build: npm run build
