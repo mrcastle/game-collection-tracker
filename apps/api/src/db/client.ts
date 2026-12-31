@@ -1,9 +1,9 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
-import * as catalog from './schema/catalog.ts';
-import * as collection from './schema/collection.ts';
-import * as games from './schema/games.ts';
+import * as catalog from '#db/schema/catalog.ts';
+import * as collection from '#db/schema/collection.ts';
+import * as games from '#db/schema/games.ts';
 
 const schema = { ...games, ...catalog, ...collection };
 

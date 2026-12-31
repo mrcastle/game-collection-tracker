@@ -1,7 +1,9 @@
-import type { ItemDetail, ItemSummary } from '@gct/contracts/items';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ItemDetail } from '@gct/contracts/items';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { createTestApp, type TestApp } from '../../testing/test-app.ts';
+import { createTestApp, itemSummary, TEST_GAME, type TestApp } from '#testing/test-app.ts';
+
+const base = `/api/games/${TEST_GAME.slug}`;
 
 describe('items routes', () => {
   let testApp: TestApp;
@@ -9,47 +11,43 @@ describe('items routes', () => {
   beforeAll(async () => {
     testApp = await createTestApp();
   });
-  afterAll(() => testApp.close());
+  afterAll(() => testApp.app.close());
 
-  it('lists items with their best source', async () => {
-    const response = await testApp.app.inject('/api/games/warframe/items');
+  it('lists items of one category', async () => {
+    vi.mocked(testApp.repositories.items.list).mockResolvedValueOnce([itemSummary()]);
+    const response = await testApp.app.inject(`${base}/items?category=things`);
     expect(response.statusCode).toBe(200);
-    const items = response.json<ItemSummary[]>();
-    expect(items.map((item) => item.name)).toEqual([
-      'Sharpened Edge',
-      'Starter Plating',
-      'Steady Aim',
-      'Upcoming Mod',
-    ]);
-    expect(items[0]?.bestSource).toMatchObject({
-      location: 'Moon/Crater (Defense), Rotation C',
-      locationType: 'mission',
-      chance: 2.25,
+    expect(response.json()).toEqual([itemSummary()]);
+    expect(testApp.repositories.items.list).toHaveBeenCalledWith(TEST_GAME.id, 'local', {
+      category: 'things',
     });
   });
 
-  it('filters by type', async () => {
-    const response = await testApp.app.inject('/api/games/warframe/items?type=Primary%20Mod');
-    expect(response.json<ItemSummary[]>().map((item) => item.name)).toEqual(['Steady Aim']);
+  it('searches with the trimmed query', async () => {
+    const response = await testApp.app.inject(`${base}/search?q=%20edge%20`);
+    expect(response.statusCode).toBe(200);
+    expect(testApp.repositories.items.search).toHaveBeenCalledWith(TEST_GAME.id, 'local', 'edge');
   });
 
-  it('finds items by name with a typo', async () => {
-    const response = await testApp.app.inject('/api/games/warframe/search?q=sharpend%20edge');
-    expect(response.json<ItemSummary[]>()[0]?.name).toBe('Sharpened Edge');
+  it('rejects a search without a query', async () => {
+    expect((await testApp.app.inject(`${base}/search?q=%20`)).statusCode).toBe(400);
   });
 
-  it('returns an item with all its sources', async () => {
-    const id = await testApp.itemId('Steady Aim');
-    const response = await testApp.app.inject(`/api/games/warframe/items/${id}`);
-    const item = response.json<ItemDetail>();
-    expect(item.sources.map((source) => source.location)).toEqual([
-      'Test Guild, Rank Two',
-      'Test Raider',
-    ]);
+  it('returns an item with its sources and links', async () => {
+    const item: ItemDetail = {
+      ...itemSummary({ id: 5 }),
+      sources: [{ locationId: 3, location: 'Test Cave', chance: 12.5 }],
+      links: [{ label: 'Test Wiki', url: 'https://wiki.example/test-item' }],
+    };
+    vi.mocked(testApp.repositories.items.get).mockResolvedValueOnce(item);
+    const response = await testApp.app.inject(`${base}/items/5`);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(item);
+    expect(testApp.repositories.items.get).toHaveBeenCalledWith(TEST_GAME.id, 'local', 5);
   });
 
-  it('returns 404 for an unknown game or item', async () => {
-    expect((await testApp.app.inject('/api/games/unknown/items')).statusCode).toBe(404);
-    expect((await testApp.app.inject('/api/games/warframe/items/999999')).statusCode).toBe(404);
+  it('returns 404 for an unknown item and 400 for a bad id', async () => {
+    expect((await testApp.app.inject(`${base}/items/99`)).statusCode).toBe(404);
+    expect((await testApp.app.inject(`${base}/items/abc`)).statusCode).toBe(400);
   });
 });

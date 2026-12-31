@@ -1,9 +1,15 @@
-import type { LocationType } from '@gct/contracts/locations';
+import type { AttributeValue, Section } from '@gct/contracts/items';
 import { z } from 'zod';
 
-import type { ItemAttributes } from '../../db/schema/catalog.ts';
+import type { CatalogImport } from '#integrations/import-catalog.ts';
 
 import { classifyLocation } from './classify-location.ts';
+import {
+  MODS_CATEGORY,
+  WARFRAME_GAME,
+  WARFRAME_LOCATION_TYPES,
+  type WarframeLocationType,
+} from './warframe-catalog.ts';
 
 /** The part of a WFCD mod entry the importer uses. Other fields are ignored. */
 const wfcdModSchema = z.object({
@@ -12,7 +18,7 @@ const wfcdModSchema = z.object({
   type: z.string().optional(),
   rarity: z.string().optional(),
   polarity: z.string().optional(),
-  wikiaUrl: z.string().optional(),
+  wikiaUrl: z.url().optional(),
   levelStats: z.array(z.object({ stats: z.array(z.string()) })).optional(),
   introduced: z
     .object({ name: z.string(), parent: z.string().optional(), date: z.string().optional() })
@@ -20,27 +26,6 @@ const wfcdModSchema = z.object({
   drops: z.array(z.object({ location: z.string(), chance: z.number().nullable() })).optional(),
 });
 type WfcdMod = z.infer<typeof wfcdModSchema>;
-
-export interface ImportSection {
-  slug: string;
-  name: string;
-  releasedOn: string | null;
-}
-
-export interface ImportItem {
-  externalId: string;
-  name: string;
-  sectionSlug: string | null;
-  attributes: ItemAttributes;
-  /** Drop chance in percent, by location name. */
-  sources: Map<string, number>;
-}
-
-export interface ImportData {
-  sections: ImportSection[];
-  locations: { name: string; type: LocationType }[];
-  items: ImportItem[];
-}
 
 /** WFCD lists lower-rank copies of some mods under the same name. Only the full mod is tracked. */
 const VARIANT_PATH = /\/(Beginner|Intermediate)\//;
@@ -50,7 +35,7 @@ const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
  * Groups by major update, for example "Update 45", because minor updates and
  * hotfixes would make too many small sections.
  */
-function toSection(introduced: NonNullable<WfcdMod['introduced']>): ImportSection | null {
+function toSection(introduced: NonNullable<WfcdMod['introduced']>): Section | null {
   // Unreleased items are listed as "TBA" with the date 0000-00-00.
   const releasedOn = introduced.date && ISO_DATE.test(introduced.date) ? introduced.date : null;
   if (introduced.name === 'TBA') return null;
@@ -67,11 +52,21 @@ function isEarlier(date: string | null, than: string | null): boolean {
   return date !== null && (than === null || date < than);
 }
 
-export function mapMods(raw: unknown): ImportData {
+function toAttributes(mod: WfcdMod): Record<string, AttributeValue> {
+  return {
+    ...(mod.type && { type: mod.type }),
+    ...(mod.rarity && { rarity: mod.rarity }),
+    ...(mod.polarity && { polarity: mod.polarity }),
+    maxRankStats: mod.levelStats?.at(-1)?.stats ?? [],
+  };
+}
+
+/** Maps the WFCD `Mods.json` file to the app's catalog shape. */
+export function mapMods(raw: unknown): CatalogImport {
   const mods = z.array(wfcdModSchema).parse(raw);
-  const sections = new Map<string, ImportSection>();
-  const locations = new Map<string, LocationType>();
-  const items: ImportItem[] = [];
+  const sections = new Map<string, Section>();
+  const locations = new Map<string, WarframeLocationType>();
+  const items: CatalogImport['items'] = [];
 
   for (const mod of mods) {
     if (VARIANT_PATH.test(mod.uniqueName)) continue;
@@ -96,19 +91,18 @@ export function mapMods(raw: unknown): ImportData {
     items.push({
       externalId: mod.uniqueName,
       name: mod.name,
+      category: MODS_CATEGORY.slug,
       sectionSlug: section?.slug ?? null,
-      attributes: {
-        ...(mod.type && { type: mod.type }),
-        ...(mod.rarity && { rarity: mod.rarity }),
-        ...(mod.polarity && { polarity: mod.polarity }),
-        ...(mod.wikiaUrl && { wikiUrl: mod.wikiaUrl }),
-        maxRankStats: mod.levelStats?.at(-1)?.stats ?? [],
-      },
+      attributes: toAttributes(mod),
+      links: mod.wikiaUrl ? [{ label: 'WARFRAME Wiki', url: mod.wikiaUrl }] : [],
       sources,
     });
   }
 
   return {
+    game: WARFRAME_GAME,
+    categories: [MODS_CATEGORY],
+    locationTypes: [...WARFRAME_LOCATION_TYPES],
     sections: [...sections.values()],
     locations: [...locations].map(([name, type]) => ({ name, type })),
     items,

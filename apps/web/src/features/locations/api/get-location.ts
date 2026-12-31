@@ -1,4 +1,4 @@
-import { locationDetailSchema } from '@gct/contracts/items';
+import { locationDetailSchema } from '@gct/contracts/locations';
 import { useQuery } from '@tanstack/react-query';
 
 import { apiRequest } from '@/lib/api-client';

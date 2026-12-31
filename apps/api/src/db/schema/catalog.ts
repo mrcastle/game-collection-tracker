@@ -1,10 +1,9 @@
-import { locationTypes } from '@gct/contracts/locations';
+import type { AttributeValue } from '@gct/contracts/items';
 import {
   index,
   integer,
   jsonb,
   numeric,
-  pgEnum,
   pgTable,
   primaryKey,
   serial,
@@ -12,15 +11,11 @@ import {
   unique,
 } from 'drizzle-orm/pg-core';
 
-import { categories, games, sections } from './games.ts';
+import { categories, games, locationTypes, sections } from './games.ts';
 
-/** Game-specific fields that do not need their own column. */
-export interface ItemAttributes {
-  type?: string;
-  rarity?: string;
-  polarity?: string;
-  maxRankStats?: string[];
-  wikiUrl?: string;
+export interface ItemLink {
+  label: string;
+  url: string;
 }
 
 export const items = pgTable(
@@ -37,15 +32,15 @@ export const items = pgTable(
     /** The item's id in the source data, used to update it on the next import. */
     externalId: text().notNull(),
     name: text().notNull(),
-    attributes: jsonb().$type<ItemAttributes>().notNull().default({}),
+    /** Values keyed by `category_attributes.key`. */
+    attributes: jsonb().$type<Record<string, AttributeValue>>().notNull().default({}),
+    links: jsonb().$type<ItemLink[]>().notNull().default([]),
   },
   (table) => [
     unique().on(table.gameId, table.externalId),
     index('items_name_trgm_idx').using('gin', table.name.op('gin_trgm_ops')),
   ],
 );
-
-export const locationType = pgEnum('location_type', locationTypes);
 
 export const locations = pgTable(
   'locations',
@@ -54,8 +49,10 @@ export const locations = pgTable(
     gameId: integer()
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),
+    locationTypeId: integer()
+      .notNull()
+      .references(() => locationTypes.id),
     name: text().notNull(),
-    type: locationType().notNull(),
   },
   (table) => [unique().on(table.gameId, table.name)],
 );

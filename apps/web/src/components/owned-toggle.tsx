@@ -1,5 +1,7 @@
 import { useSetOwned } from '@/api/set-owned';
-import { GAME_SLUG } from '@/config/game';
+import { useGameSlug } from '@/hooks/use-game-slug';
+
+import styles from './owned-toggle.module.css';
 
 interface OwnedToggleProps {
   itemId: number;
@@ -7,11 +9,11 @@ interface OwnedToggleProps {
 }
 
 export function OwnedToggle({ itemId, owned }: OwnedToggleProps) {
-  const setOwned = useSetOwned(GAME_SLUG);
+  const setOwned = useSetOwned(useGameSlug());
   return (
     <button
       type="button"
-      className={owned ? 'owned-toggle owned-toggle--owned' : 'owned-toggle'}
+      className={owned ? `${styles.toggle} ${styles.owned}` : styles.toggle}
       aria-pressed={owned}
       disabled={setOwned.isPending}
       onClick={() => setOwned.mutate({ itemId, owned: !owned })}

@@ -1,8 +1,8 @@
-import type { GameDetail } from '@gct/contracts/games';
-import type { ItemSummary } from '@gct/contracts/items';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createTestApp, type TestApp } from '../../testing/test-app.ts';
+import { createTestApp, TEST_GAME, type TestApp } from '#testing/test-app.ts';
+
+const base = `/api/games/${TEST_GAME.slug}/collection`;
 
 describe('collection routes', () => {
   let testApp: TestApp;
@@ -10,52 +10,33 @@ describe('collection routes', () => {
   beforeAll(async () => {
     testApp = await createTestApp();
   });
-  afterEach(() => testApp.clearCollection());
-  afterAll(() => testApp.close());
+  beforeEach(() => vi.clearAllMocks());
+  afterAll(() => testApp.app.close());
 
-  const ownedCount = async () =>
-    (await testApp.app.inject('/api/games/warframe')).json<GameDetail>().ownedCount;
-
-  it('marks an item as owned and missing again', async () => {
-    const id = await testApp.itemId('Sharpened Edge');
-
-    const owned = await testApp.app.inject({ method: 'PUT', url: `/api/collection/items/${id}` });
-    expect(owned.json()).toEqual({ itemId: id, owned: true });
-    expect(await ownedCount()).toBe(1);
-
-    const missing = await testApp.app.inject({
-      method: 'DELETE',
-      url: `/api/collection/items/${id}`,
-    });
-    expect(missing.json()).toEqual({ itemId: id, owned: false });
-    expect(await ownedCount()).toBe(0);
+  it('marks an item of the game as owned', async () => {
+    vi.mocked(testApp.repositories.collection.itemExists).mockResolvedValueOnce(true);
+    const response = await testApp.app.inject({ method: 'PUT', url: `${base}/items/5` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ itemId: 5, owned: true });
+    expect(testApp.repositories.collection.itemExists).toHaveBeenCalledWith(TEST_GAME.id, 5);
+    expect(testApp.repositories.collection.markOwned).toHaveBeenCalledWith('local', 5);
   });
 
-  it('hides owned items when only missing items are asked for', async () => {
-    const id = await testApp.itemId('Steady Aim');
-    await testApp.app.inject({ method: 'PUT', url: `/api/collection/items/${id}` });
-
-    const response = await testApp.app.inject('/api/games/warframe/items?missing=true');
-    expect(response.json<ItemSummary[]>().map((item) => item.name)).not.toContain('Steady Aim');
-  });
-
-  it('clears the collection of a game', async () => {
-    const id = await testApp.itemId('Steady Aim');
-    await testApp.app.inject({ method: 'PUT', url: `/api/collection/items/${id}` });
-
-    const response = await testApp.app.inject({
-      method: 'DELETE',
-      url: '/api/games/warframe/collection',
-    });
-    expect(response.statusCode).toBe(204);
-    expect(await ownedCount()).toBe(0);
-  });
-
-  it('returns 404 when the item does not exist', async () => {
-    const response = await testApp.app.inject({
-      method: 'PUT',
-      url: '/api/collection/items/999999',
-    });
+  it('returns 404 when the item is not in the game', async () => {
+    const response = await testApp.app.inject({ method: 'PUT', url: `${base}/items/5` });
     expect(response.statusCode).toBe(404);
+    expect(testApp.repositories.collection.markOwned).not.toHaveBeenCalled();
+  });
+
+  it('marks an item as missing', async () => {
+    const response = await testApp.app.inject({ method: 'DELETE', url: `${base}/items/5` });
+    expect(response.json()).toEqual({ itemId: 5, owned: false });
+    expect(testApp.repositories.collection.markMissing).toHaveBeenCalledWith('local', 5);
+  });
+
+  it('clears the collection for one game', async () => {
+    const response = await testApp.app.inject({ method: 'DELETE', url: base });
+    expect(response.statusCode).toBe(204);
+    expect(testApp.repositories.collection.clear).toHaveBeenCalledWith('local', TEST_GAME.id);
   });
 });

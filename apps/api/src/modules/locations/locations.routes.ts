@@ -1,44 +1,35 @@
 import { errorSchema } from '@gct/contracts/errors';
-import { gameSlugParamsSchema } from '@gct/contracts/games';
-import { locationDetailSchema } from '@gct/contracts/items';
+import { gameParamsSchema } from '@gct/contracts/games';
 import {
-  listLocationsQuerySchema,
+  locationDetailSchema,
   locationParamsSchema,
   locationSummarySchema,
 } from '@gct/contracts/locations';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { findGameId } from '../games/games.queries.ts';
-import { listItemsAtLocation } from '../items/items.queries.ts';
-import type { ModuleOptions } from '../module-options.ts';
+import type { ItemsRepository } from '#modules/items/items.repository.ts';
 
-import { getLocationSummary, listLocations } from './locations.queries.ts';
+import type { LocationsRepository } from './locations.repository.ts';
 
-const gameNotFound = { message: 'Game not found' };
+interface LocationsRoutesOptions {
+  locations: LocationsRepository;
+  items: ItemsRepository;
+}
 
-export const locationsRoutes: FastifyPluginAsyncZod<ModuleOptions> = async (
+/** Routes inside the `/games/:game` scope, where `request.game` is set. */
+export const locationsRoutes: FastifyPluginAsyncZod<LocationsRoutesOptions> = async (
   app,
-  { db, userId },
+  { locations, items },
 ) => {
   app.get(
-    '/games/:game/locations',
-    {
-      schema: {
-        params: gameSlugParamsSchema,
-        querystring: listLocationsQuerySchema,
-        response: { 200: z.array(locationSummarySchema), 404: errorSchema },
-      },
-    },
-    async (request, reply) => {
-      const gameId = await findGameId(db, request.params.game);
-      if (gameId === undefined) return reply.code(404).send(gameNotFound);
-      return listLocations(db, gameId, userId, request.query);
-    },
+    '/locations',
+    { schema: { params: gameParamsSchema, response: { 200: z.array(locationSummarySchema) } } },
+    async (request) => locations.list(request.game.id, request.userId),
   );
 
   app.get(
-    '/games/:game/locations/:locationId',
+    '/locations/:locationId',
     {
       schema: {
         params: locationParamsSchema,
@@ -46,11 +37,10 @@ export const locationsRoutes: FastifyPluginAsyncZod<ModuleOptions> = async (
       },
     },
     async (request, reply) => {
-      const gameId = await findGameId(db, request.params.game);
-      if (gameId === undefined) return reply.code(404).send(gameNotFound);
-      const location = await getLocationSummary(db, gameId, userId, request.params.locationId);
+      const { game, userId } = request;
+      const location = await locations.get(game.id, userId, request.params.locationId);
       if (!location) return reply.code(404).send({ message: 'Location not found' });
-      return { ...location, items: await listItemsAtLocation(db, location.id, userId) };
+      return { ...location, items: await items.listAtLocation(location.id, userId) };
     },
   );
 };

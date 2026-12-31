@@ -2,13 +2,16 @@
   "name": "@gct/api",
   "private": true,
   "type": "module",
+  "imports": {
+    "#*": "./src/*"
+  },
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
-    "start": "node --env-file-if-exists=../../.env src/server.ts",
+    "dev": "node --env-file-if-exists=.env --watch src/server.ts",
+    "start": "node --env-file-if-exists=.env src/server.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file-if-exists=../../.env src/db/migrate.ts",
-    "data:fetch": "node src/integrations/warframe/fetch-snapshot.ts",
-    "data:import": "node --env-file-if-exists=../../.env src/integrations/warframe/import-snapshot.ts"
+    "db:migrate": "node --env-file-if-exists=.env src/scripts/migrate.ts",
+    "data:fetch": "node --env-file-if-exists=.env src/scripts/fetch-warframe-data.ts",
+    "data:import": "node --env-file-if-exists=.env src/scripts/import-warframe-data.ts"
   },
   "dependencies": {
     "@fastify/swagger": "^9.10.0",
@@ -21,7 +24,6 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
-    "drizzle-kit": "^0.31.11",
-    "vite": "^8.4.6"
+    "drizzle-kit": "^0.31.11"
   }
 }

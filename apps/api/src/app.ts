@@ -7,20 +7,24 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 
-import type { Database } from './db/client.ts';
-import { LOCAL_USER_ID } from './db/seed-local-user.ts';
-import { collectionRoutes } from './modules/collection/collection.routes.ts';
-import { gamesRoutes } from './modules/games/games.routes.ts';
-import { itemsRoutes } from './modules/items/items.routes.ts';
-import { locationsRoutes } from './modules/locations/locations.routes.ts';
+import { collectionRoutes } from '#modules/collection/collection.routes.ts';
+import { gameRoutes, gamesRoutes } from '#modules/games/games.routes.ts';
+import { itemsRoutes } from '#modules/items/items.routes.ts';
+import { locationsRoutes } from '#modules/locations/locations.routes.ts';
+import type { Repositories } from '#modules/repositories.ts';
+import { addCurrentUser } from '#plugins/current-user.ts';
+import { addGameContext } from '#plugins/game-context.ts';
 
 export interface AppOptions {
-  db: Database;
+  repositories: Repositories;
   logger?: boolean;
 }
 
 /** Builds the API without starting it, so tests can call routes through `app.inject`. */
-export async function buildApp({ db, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({
+  repositories,
+  logger = false,
+}: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -30,19 +34,27 @@ export async function buildApp({ db, logger = false }: AppOptions): Promise<Fast
     transform: jsonSchemaTransform,
   });
 
-  const moduleOptions = { db, userId: LOCAL_USER_ID };
   await app.register(
     async (api) => {
+      addCurrentUser(api);
       api.get('/health', { schema: { hide: true } }, (_request, reply) =>
         reply.send({ status: 'ok' }),
       );
       api.get('/openapi.json', { schema: { hide: true } }, (_request, reply) =>
         reply.send(app.swagger()),
       );
-      await api.register(gamesRoutes, moduleOptions);
-      await api.register(itemsRoutes, moduleOptions);
-      await api.register(locationsRoutes, moduleOptions);
-      await api.register(collectionRoutes, moduleOptions);
+      await api.register(gamesRoutes, repositories);
+
+      await api.register(
+        async (game) => {
+          addGameContext(game, repositories.games);
+          await game.register(gameRoutes, repositories);
+          await game.register(itemsRoutes, repositories);
+          await game.register(locationsRoutes, repositories);
+          await game.register(collectionRoutes, repositories);
+        },
+        { prefix: '/games/:game' },
+      );
     },
     { prefix: '/api' },
   );

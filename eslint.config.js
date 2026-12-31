@@ -8,7 +8,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import { configs as tsConfigs } from 'typescript-eslint';
 
-const webFeatures = ['items', 'locations', 'search'];
+const webFeatures = ['games', 'items', 'locations', 'search'];
 
 export default defineConfig(
   {
@@ -95,7 +95,7 @@ export default defineConfig(
             })),
             { target: './features', from: './app' },
             {
-              target: ['./api', './components', './config', './hooks', './lib', './testing'],
+              target: ['./api', './components', './hooks', './lib', './testing', './utils'],
               from: ['./features', './app'],
             },
           ],

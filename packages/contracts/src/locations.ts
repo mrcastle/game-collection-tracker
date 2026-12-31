@@ -1,25 +1,29 @@
 import { z } from 'zod';
 
-export const locationTypes = ['enemy', 'mission', 'syndicate', 'duviri'] as const;
-export const locationTypeSchema = z.enum(locationTypes);
-export type LocationType = z.infer<typeof locationTypeSchema>;
+import { gameParamsSchema } from './games.ts';
+import { itemSummarySchema } from './items.ts';
 
 export const locationSummarySchema = z.object({
   id: z.number().int(),
   name: z.string(),
-  type: locationTypeSchema,
+  /** Slug of one of the game's location types. */
+  type: z.string(),
   itemCount: z.number().int(),
   ownedCount: z.number().int(),
 });
 export type LocationSummary = z.infer<typeof locationSummarySchema>;
 
-export const listLocationsQuerySchema = z.object({
-  type: locationTypeSchema.optional(),
-  q: z.string().trim().min(1).optional(),
-});
-export type ListLocationsQuery = z.infer<typeof listLocationsQuerySchema>;
-
-export const locationParamsSchema = z.object({
-  game: z.string().min(1),
+export const locationParamsSchema = gameParamsSchema.extend({
   locationId: z.coerce.number().int().positive(),
 });
+
+export const locationItemSchema = itemSummarySchema.extend({
+  /** Drop chance at this location, in percent. */
+  chance: z.number(),
+});
+export type LocationItem = z.infer<typeof locationItemSchema>;
+
+export const locationDetailSchema = locationSummarySchema.extend({
+  items: z.array(locationItemSchema),
+});
+export type LocationDetail = z.infer<typeof locationDetailSchema>;

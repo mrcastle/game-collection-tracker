@@ -17,11 +17,13 @@ This is an unofficial fan tool. Read `NOTICE.md` for the data sources and licens
    npm install
    ```
 
-2. Copy the environment file:
+2. Copy the API environment file:
 
    ```sh
-   cp .env.example .env
+   cp apps/api/.env.example apps/api/.env
    ```
+
+   The web app works without an environment file. To send `/api` requests to a different address, copy `apps/web/.env.example` to `apps/web/.env` and change `API_PROXY_TARGET`.
 
 3. Start PostgreSQL and apply the migrations:
 
@@ -37,7 +39,7 @@ This is an unofficial fan tool. Read `NOTICE.md` for the data sources and licens
    npm run data:import
    ```
 
-   `data:fetch` saves the files in `apps/api/data/snapshots/`. It does not download a file again if it is already saved. `data:import` reads only the saved files.
+   `data:fetch` saves the files in the `DATA_DIR` folder (`apps/api/data/` by default). It does not download a file again if it is already saved. `data:import` reads only the saved files.
 
 5. Start the API and the web app in two terminals:
 
@@ -63,25 +65,32 @@ This is an unofficial fan tool. Read `NOTICE.md` for the data sources and licens
 | `npm run lint`        | Runs ESLint and checks the formatting with Prettier.         |
 | `npm run format`      | Formats all files with Prettier.                             |
 | `npm run typecheck`   | Runs the TypeScript compiler on every package.               |
-| `npm test`            | Runs the tests. The API tests use the `gct_test` database.   |
+| `npm test`            | Runs the tests. They do not need a database.                 |
 | `npm run build`       | Builds the web app.                                          |
 
 ## Project layout
 
 ```
 apps/api/            Fastify API
-  src/app.ts         Builds the app and registers the modules
-  src/server.ts      Starts the server
+  src/app.ts         Builds the app from repositories and registers the routes
+  src/server.ts      Connects to the database and starts the server
+  src/config/        Environment variables, checked at startup
   src/db/            Drizzle connection, schema and migration runner
-  src/modules/       One folder per API module: routes, queries and tests
-  src/integrations/  One folder per game: fetch, map and import its data
+  src/plugins/       Request context: the current user and the game in the URL
+  src/modules/       One folder per API module: repository, routes and tests
+  src/integrations/  The catalog writer, and one folder per game that maps its data
+  src/scripts/       Command-line entry points (migrate, fetch data, import data)
   drizzle/           Generated migrations
 apps/web/            React app (bulletproof-react layout)
   src/app/           Router, providers and route components
   src/features/      One folder per feature
   src/api/           Requests that more than one feature uses
-  src/components/    Shared components
+  src/components/    Shared components, each with its CSS module
+  src/hooks/         Shared hooks
+  src/utils/         Shared functions
+  src/styles/        Design tokens, reset and base element styles
 packages/contracts/  Zod schemas for the API, used by the API and the web app
+compose.yaml         Local PostgreSQL
 ```
 
 ## Rules
@@ -97,12 +106,16 @@ ESLint enforces these rules:
 Other rules:
 
 - Each API request and response has a schema in `packages/contracts`. Change the schema first.
-- The API runs TypeScript directly with Node.js. Use relative imports with the `.ts` extension, and only TypeScript syntax that can be erased (no enums or namespaces).
+- The app has no game-specific code outside `apps/api/src/integrations/<game>/`. Games, categories, item attributes, location types and credits come from the database. The web app gets the game from the URL.
+- Routes get data only through the repositories in `src/modules`. The route tests use fake repositories.
+- Each component keeps its styles in a CSS module next to it. `src/styles/global.css` holds only tokens, the reset and base element styles.
+- The API runs TypeScript directly with Node.js. Import from another folder with the `#` path (for example `#db/client.ts`) and from the same folder with `./`. Always write the `.ts` extension. Use only TypeScript syntax that can be erased (no enums or namespaces).
 - A schema change needs a migration. Run `npm run db:generate` and commit the new files in `apps/api/drizzle/`.
 - Game data is not committed. Change `WFCD_ITEMS_VERSION` in `apps/api/src/integrations/warframe/snapshot.ts` to use a new data release.
 
 ## Add a game
 
 1. Check the license and terms of the data source. Record them in `NOTICE.md`.
-2. Add a folder in `apps/api/src/integrations/`, with fetch, map and import scripts.
-3. Add tests for the map step with a small fixture file.
+2. Add a folder in `apps/api/src/integrations/`. Map the source data to a `CatalogImport` (see `import-catalog.ts`): the game, its categories and attribute definitions, location types, sections, locations and items.
+3. Add fetch and import scripts in `apps/api/src/scripts/`.
+4. Add tests for the map step with a small fixture file.

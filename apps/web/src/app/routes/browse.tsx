@@ -1,5 +1,5 @@
-import { SectionList } from '@/features/items/components/section-list';
+import { ItemBrowser } from '@/features/items/components/item-browser';
 
 export function BrowseRoute() {
-  return <SectionList />;
+  return <ItemBrowser />;
 }

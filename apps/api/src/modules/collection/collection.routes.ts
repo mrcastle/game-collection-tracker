@@ -1,45 +1,46 @@
-import { collectionEntryParamsSchema, ownedStateSchema } from '@gct/contracts/collection';
+import { ownedStateSchema } from '@gct/contracts/collection';
 import { errorSchema } from '@gct/contracts/errors';
-import { gameSlugParamsSchema } from '@gct/contracts/games';
+import { gameParamsSchema } from '@gct/contracts/games';
+import { itemParamsSchema } from '@gct/contracts/items';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { findGameId } from '../games/games.queries.ts';
-import type { ModuleOptions } from '../module-options.ts';
+import type { CollectionRepository } from './collection.repository.ts';
 
-import { clearCollection, itemExists, markMissing, markOwned } from './collection.queries.ts';
+interface CollectionRoutesOptions {
+  collection: CollectionRepository;
+}
 
 const itemSchema = {
-  params: collectionEntryParamsSchema,
+  params: itemParamsSchema,
   response: { 200: ownedStateSchema, 404: errorSchema },
 };
 
-export const collectionRoutes: FastifyPluginAsyncZod<ModuleOptions> = async (
+/** Routes inside the `/games/:game` scope, where `request.game` is set. */
+export const collectionRoutes: FastifyPluginAsyncZod<CollectionRoutesOptions> = async (
   app,
-  { db, userId },
+  { collection },
 ) => {
   app.put('/collection/items/:itemId', { schema: itemSchema }, async (request, reply) => {
     const { itemId } = request.params;
-    if (!(await itemExists(db, itemId))) {
+    if (!(await collection.itemExists(request.game.id, itemId))) {
       return reply.code(404).send({ message: 'Item not found' });
     }
-    await markOwned(db, userId, itemId);
+    await collection.markOwned(request.userId, itemId);
     return { itemId, owned: true };
   });
 
   app.delete('/collection/items/:itemId', { schema: itemSchema }, async (request) => {
     const { itemId } = request.params;
-    await markMissing(db, userId, itemId);
+    await collection.markMissing(request.userId, itemId);
     return { itemId, owned: false };
   });
 
   app.delete(
-    '/games/:game/collection',
-    { schema: { params: gameSlugParamsSchema, response: { 204: z.void(), 404: errorSchema } } },
+    '/collection',
+    { schema: { params: gameParamsSchema, response: { 204: z.void() } } },
     async (request, reply) => {
-      const gameId = await findGameId(db, request.params.game);
-      if (gameId === undefined) return reply.code(404).send({ message: 'Game not found' });
-      await clearCollection(db, userId, gameId);
+      await collection.clear(request.userId, request.game.id);
       return reply.code(204).send();
     },
   );

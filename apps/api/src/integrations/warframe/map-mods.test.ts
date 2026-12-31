@@ -2,16 +2,15 @@ import { readFile } from 'node:fs/promises';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { type ImportData, mapMods } from './map-mods.ts';
+import type { CatalogImport } from '#integrations/import-catalog.ts';
+
+import { mapMods } from './map-mods.ts';
 
 describe('mapMods', () => {
-  let data: ImportData;
+  let data: CatalogImport;
 
   beforeAll(async () => {
-    const fixture = await readFile(
-      new URL('../../testing/fixture-mods.json', import.meta.url),
-      'utf8',
-    );
+    const fixture = await readFile(new URL('fixtures/mods.json', import.meta.url), 'utf8');
     data = mapMods(JSON.parse(fixture));
   });
 
@@ -45,5 +44,16 @@ describe('mapMods', () => {
 
   it('keeps the stats of the highest rank', () => {
     expect(item('Sharpened Edge')?.attributes.maxRankStats).toEqual(['+20% Damage']);
+  });
+
+  it('gives every attribute and location type a definition', () => {
+    const keys = new Set(
+      data.categories.flatMap((category) => category.attributes.map((a) => a.key)),
+    );
+    const types = new Set(data.locationTypes.map((type) => type.slug));
+    for (const candidate of data.items) {
+      for (const key of Object.keys(candidate.attributes)) expect(keys).toContain(key);
+    }
+    for (const location of data.locations) expect(types).toContain(location.type);
   });
 });

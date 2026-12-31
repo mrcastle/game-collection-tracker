@@ -1,0 +1,16 @@
+.scroll {
+  overflow-x: auto;
+}
+
+.name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--muted);
+}

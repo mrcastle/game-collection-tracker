@@ -1,8 +1,9 @@
+import { users } from '#db/schema/collection.ts';
+
 import type { Database } from './client.ts';
-import { users } from './schema/collection.ts';
 
 /**
- * The only user until accounts exist. Every collection request acts as this user.
+ * The only user until accounts exist. The current-user plugin assigns it to every request.
  * Remove this when Better Auth is added.
  */
 export const LOCAL_USER_ID = 'local';

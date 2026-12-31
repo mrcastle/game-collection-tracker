@@ -1,27 +1,38 @@
+import type { AttributeDefinition } from '@gct/contracts/games';
 import type { ItemSummary } from '@gct/contracts/items';
 import type { ReactNode } from 'react';
 
-import { OwnedToggle } from '@/components/owned-toggle';
 import { useSearchParamId } from '@/hooks/use-search-param-id';
+import { formatAttribute } from '@/utils/attributes';
+
+import styles from './item-table.module.css';
+import { OwnedToggle } from './owned-toggle';
 
 interface ItemTableProps<Item extends ItemSummary> {
   items: Item[];
-  /** Optional extra column, for example the drop chance at one location. */
-  extraColumn?: { header: string; render: (item: Item) => ReactNode };
+  /** Attribute columns, from the game's category definitions. */
+  columns: AttributeDefinition[];
+  /** Replaces the best-source column, for example with the drop chance at one location. */
+  sourceColumn?: { header: string; render: (item: Item) => ReactNode };
 }
 
-export function ItemTable<Item extends ItemSummary>({ items, extraColumn }: ItemTableProps<Item>) {
+export function ItemTable<Item extends ItemSummary>({
+  items,
+  columns,
+  sourceColumn,
+}: ItemTableProps<Item>) {
   const [, selectItem] = useSearchParamId('item');
 
   return (
-    <div className="table-scroll">
-      <table className="item-table">
+    <div className={styles.scroll}>
+      <table>
         <thead>
           <tr>
             <th>Name</th>
-            <th>Type</th>
-            <th>Rarity</th>
-            <th>{extraColumn ? extraColumn.header : 'Best source'}</th>
+            {columns.map((column) => (
+              <th key={column.key}>{column.label}</th>
+            ))}
+            <th>{sourceColumn ? sourceColumn.header : 'Best source'}</th>
             <th>
               <span className="visually-hidden">Owned</span>
             </th>
@@ -31,22 +42,23 @@ export function ItemTable<Item extends ItemSummary>({ items, extraColumn }: Item
           {items.map((item) => (
             <tr key={item.id}>
               <td>
-                <button type="button" className="link" onClick={() => selectItem(item.id)}>
+                <button type="button" className={styles.name} onClick={() => selectItem(item.id)}>
                   {item.name}
                 </button>
               </td>
-              <td>{item.type && <span className="tag">{item.type}</span>}</td>
-              <td>{item.rarity}</td>
+              {columns.map((column) => (
+                <td key={column.key}>{formatAttribute(item.attributes[column.key])}</td>
+              ))}
               <td>
-                {extraColumn ? (
-                  extraColumn.render(item)
+                {sourceColumn ? (
+                  sourceColumn.render(item)
                 ) : item.bestSource ? (
                   <>
                     {item.bestSource.location}{' '}
-                    <span className="muted">{item.bestSource.chance}%</span>
+                    <span className={styles.muted}>{item.bestSource.chance}%</span>
                   </>
                 ) : (
-                  <span className="muted">No drop source in data</span>
+                  <span className={styles.muted}>No drop source in data</span>
                 )}
               </td>
               <td>

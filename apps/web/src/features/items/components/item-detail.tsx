@@ -1,47 +1,75 @@
 import { Link } from 'react-router';
 
+import { useGame } from '@/api/get-game';
+import { EmptyState } from '@/components/empty-state';
 import { OwnedToggle } from '@/components/owned-toggle';
 import { QueryStatus } from '@/components/query-status';
-import { GAME_SLUG } from '@/config/game';
+import { useGameSlug } from '@/hooks/use-game-slug';
 import { useSearchParamId } from '@/hooks/use-search-param-id';
+import { formatAttribute } from '@/utils/attributes';
 
 import { useItem } from '../api/get-item';
 
-export function ItemDetail() {
-  const [itemId] = useSearchParamId('item');
-  const { data: item, isPending, error } = useItem(GAME_SLUG, itemId);
+import styles from './item-detail.module.css';
 
-  if (itemId === null) return <p className="empty">Select an item to see its entry.</p>;
-  if (!item) return <QueryStatus isPending={isPending} error={error} />;
+/** The selected item's entry, laid out from its category's attribute definitions. */
+export function ItemDetail() {
+  const gameSlug = useGameSlug();
+  const [itemId] = useSearchParamId('item');
+  const { data: game } = useGame(gameSlug);
+  const { data: item, isPending, error } = useItem(gameSlug, itemId);
+
+  if (itemId === null) return <EmptyState>Select an item to see its entry.</EmptyState>;
+  if (!item || !game) return <QueryStatus isPending={isPending} error={error} />;
+
+  const attributes =
+    game.categories.find((category) => category.slug === item.category)?.attributes ?? [];
+  const textAttributes = attributes.filter(
+    (attribute) => attribute.kind === 'text' && item.attributes[attribute.key] !== undefined,
+  );
+  const listAttributes = attributes.filter((attribute) => {
+    const value = item.attributes[attribute.key];
+    return attribute.kind === 'list' && Array.isArray(value) && value.length > 0;
+  });
 
   return (
-    <article className="item-detail">
+    <article className={styles.detail}>
       <h2>{item.name}</h2>
-      <p className="muted">{[item.type, item.rarity, item.polarity].filter(Boolean).join(' · ')}</p>
       <OwnedToggle itemId={item.id} owned={item.owned} />
 
-      {item.maxRankStats.length > 0 && (
-        <section>
-          <h3>Max rank</h3>
+      <dl className={styles.facts}>
+        {textAttributes.map((attribute) => (
+          <div key={attribute.key}>
+            <dt>{attribute.label}</dt>
+            <dd>{formatAttribute(item.attributes[attribute.key])}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>Added in</dt>
+          <dd>
+            {item.section?.name ?? 'Unknown'}
+            {item.section?.releasedOn && ` (${item.section.releasedOn})`}
+          </dd>
+        </div>
+      </dl>
+
+      {listAttributes.map((attribute) => (
+        <section key={attribute.key}>
+          <h3>{attribute.label}</h3>
           <ul>
-            {item.maxRankStats.map((stat) => (
-              <li key={stat}>{stat}</li>
+            {[item.attributes[attribute.key]].flat().map((line) => (
+              <li key={line}>{line}</li>
             ))}
           </ul>
         </section>
-      )}
-
-      <p>
-        <strong>Added in</strong> {item.section?.name ?? 'Unknown update'}
-        {item.section?.releasedOn && ` (${item.section.releasedOn})`}
-      </p>
+      ))}
 
       <section>
         <h3>Where to get it</h3>
         {item.sources.length === 0 ? (
-          <p className="muted">No drop source in data.</p>
+          <p className={styles.muted}>No drop source in data.</p>
         ) : (
-          <table className="item-table">
+          <table>
             <thead>
               <tr>
                 <th>Source</th>
@@ -52,7 +80,9 @@ export function ItemDetail() {
               {item.sources.map((source) => (
                 <tr key={source.locationId}>
                   <td>
-                    <Link to={`/locations?location=${source.locationId}&item=${item.id}`}>
+                    <Link
+                      to={`/games/${gameSlug}/locations?location=${source.locationId}&item=${item.id}`}
+                    >
                       {source.location}
                     </Link>
                   </td>
@@ -64,12 +94,16 @@ export function ItemDetail() {
         )}
       </section>
 
-      {item.wikiUrl && (
-        <p>
-          <a href={item.wikiUrl} target="_blank" rel="noreferrer">
-            Open on the WARFRAME Wiki
-          </a>
-        </p>
+      {item.links.length > 0 && (
+        <ul className={styles.links}>
+          {item.links.map((link) => (
+            <li key={link.url}>
+              <a href={link.url} target="_blank" rel="noreferrer">
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
       )}
     </article>
   );

@@ -1,5 +1,5 @@
 import { errorSchema } from '@gct/contracts/errors';
-import { gameSlugParamsSchema } from '@gct/contracts/games';
+import { gameParamsSchema } from '@gct/contracts/games';
 import {
   itemDetailSchema,
   itemParamsSchema,
@@ -10,58 +10,43 @@ import {
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { findGameId } from '../games/games.queries.ts';
-import type { ModuleOptions } from '../module-options.ts';
+import type { ItemsRepository } from './items.repository.ts';
 
-import { getItemDetail, listItems, searchItems } from './items.queries.ts';
+interface ItemsRoutesOptions {
+  items: ItemsRepository;
+}
 
-const gameNotFound = { message: 'Game not found' };
-
-export const itemsRoutes: FastifyPluginAsyncZod<ModuleOptions> = async (app, { db, userId }) => {
+/** Routes inside the `/games/:game` scope, where `request.game` is set. */
+export const itemsRoutes: FastifyPluginAsyncZod<ItemsRoutesOptions> = async (app, { items }) => {
   app.get(
-    '/games/:game/items',
+    '/items',
     {
       schema: {
-        params: gameSlugParamsSchema,
+        params: gameParamsSchema,
         querystring: listItemsQuerySchema,
-        response: { 200: z.array(itemSummarySchema), 404: errorSchema },
+        response: { 200: z.array(itemSummarySchema) },
       },
     },
-    async (request, reply) => {
-      const gameId = await findGameId(db, request.params.game);
-      if (gameId === undefined) return reply.code(404).send(gameNotFound);
-      return listItems(db, gameId, userId, request.query);
-    },
+    async (request) => items.list(request.game.id, request.userId, request.query),
   );
 
   app.get(
-    '/games/:game/search',
+    '/search',
     {
       schema: {
-        params: gameSlugParamsSchema,
+        params: gameParamsSchema,
         querystring: searchItemsQuerySchema,
-        response: { 200: z.array(itemSummarySchema), 404: errorSchema },
+        response: { 200: z.array(itemSummarySchema) },
       },
     },
-    async (request, reply) => {
-      const gameId = await findGameId(db, request.params.game);
-      if (gameId === undefined) return reply.code(404).send(gameNotFound);
-      return searchItems(db, gameId, userId, request.query.q);
-    },
+    async (request) => items.search(request.game.id, request.userId, request.query.q),
   );
 
   app.get(
-    '/games/:game/items/:itemId',
-    {
-      schema: {
-        params: itemParamsSchema,
-        response: { 200: itemDetailSchema, 404: errorSchema },
-      },
-    },
+    '/items/:itemId',
+    { schema: { params: itemParamsSchema, response: { 200: itemDetailSchema, 404: errorSchema } } },
     async (request, reply) => {
-      const gameId = await findGameId(db, request.params.game);
-      if (gameId === undefined) return reply.code(404).send(gameNotFound);
-      const item = await getItemDetail(db, gameId, userId, request.params.itemId);
+      const item = await items.get(request.game.id, request.userId, request.params.itemId);
       return item ?? reply.code(404).send({ message: 'Item not found' });
     },
   );

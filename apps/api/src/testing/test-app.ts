@@ -1,49 +1,65 @@
-import { readFile } from 'node:fs/promises';
-
-import { sql } from 'drizzle-orm';
+import type { ItemSummary } from '@gct/contracts/items';
 import type { FastifyInstance } from 'fastify';
+import { vi } from 'vitest';
 
-import { buildApp } from '../app.ts';
-import { connectDatabase, type DatabaseConnection } from '../db/client.ts';
-import { importWarframe } from '../integrations/warframe/import-snapshot.ts';
-import { mapMods } from '../integrations/warframe/map-mods.ts';
+import { buildApp } from '#app.ts';
+import type { GameRef } from '#modules/games/games.repository.ts';
+import type { Repositories } from '#modules/repositories.ts';
 
-import { testDatabaseUrl } from './test-database.ts';
+export const TEST_GAME: GameRef = { id: 7, slug: 'test-game' };
+
+/**
+ * Repositories that hold no data: the test game exists and every other lookup
+ * finds nothing. Tests set the results they need with `vi.mocked(...)`.
+ */
+export function createFakeRepositories(): Repositories {
+  return {
+    games: {
+      list: vi.fn(() => Promise.resolve([])),
+      findBySlug: vi.fn((slug: string) =>
+        Promise.resolve(slug === TEST_GAME.slug ? TEST_GAME : undefined),
+      ),
+      getDetail: vi.fn(() => Promise.resolve(undefined)),
+    },
+    items: {
+      list: vi.fn(() => Promise.resolve([])),
+      search: vi.fn(() => Promise.resolve([])),
+      get: vi.fn(() => Promise.resolve(undefined)),
+      listAtLocation: vi.fn(() => Promise.resolve([])),
+    },
+    locations: {
+      list: vi.fn(() => Promise.resolve([])),
+      get: vi.fn(() => Promise.resolve(undefined)),
+    },
+    collection: {
+      itemExists: vi.fn(() => Promise.resolve(false)),
+      markOwned: vi.fn(() => Promise.resolve()),
+      markMissing: vi.fn(() => Promise.resolve()),
+      clear: vi.fn(() => Promise.resolve()),
+    },
+  };
+}
 
 export interface TestApp {
   app: FastifyInstance;
-  connection: DatabaseConnection;
-  itemId: (name: string) => Promise<number>;
-  clearCollection: () => Promise<void>;
-  close: () => Promise<void>;
+  repositories: Repositories;
 }
 
-/** Builds the API against the test database, loaded with the fixture mods. */
+/** Builds the API on fake repositories, so route tests need no database. */
 export async function createTestApp(): Promise<TestApp> {
-  const connection = connectDatabase(testDatabaseUrl());
-  const fixture: unknown = JSON.parse(
-    await readFile(new URL('fixture-mods.json', import.meta.url), 'utf8'),
-  );
-  await importWarframe(connection.db, mapMods(fixture));
-  const app = await buildApp({ db: connection.db });
+  const repositories = createFakeRepositories();
+  return { app: await buildApp({ repositories }), repositories };
+}
 
+export function itemSummary(overrides: Partial<ItemSummary> = {}): ItemSummary {
   return {
-    app,
-    connection,
-    itemId: async (name) => {
-      const result = await connection.db.execute<{ id: number }>(
-        sql`select id from items where name = ${name}`,
-      );
-      const id = result.rows[0]?.id;
-      if (id === undefined) throw new Error(`No fixture item named ${name}`);
-      return id;
-    },
-    clearCollection: async () => {
-      await connection.db.execute(sql`delete from collection_entries`);
-    },
-    close: async () => {
-      await app.close();
-      await connection.close();
-    },
+    id: 1,
+    name: 'Test Item',
+    category: 'things',
+    section: { slug: 'season-1', name: 'Season 1', releasedOn: '2024-01-01' },
+    attributes: { colour: 'Blue' },
+    bestSource: { locationId: 3, location: 'Test Cave', chance: 12.5 },
+    owned: false,
+    ...overrides,
   };
 }

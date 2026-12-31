@@ -3,4 +3,4 @@ dist/
 coverage/
 .env
 # Game data is owned by its publishers. Each developer fetches it with `npm run data:fetch`.
-apps/api/data/snapshots/
+apps/api/data/

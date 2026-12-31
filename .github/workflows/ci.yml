@@ -23,6 +23,5 @@ jobs:
       node-version-file: .nvmrc
       lint: npm run lint
       typecheck: npm run typecheck
-      # The API tests need Postgres, which the shared workflow can't start; api-tests.yml runs them.
-      test: npx vitest run --project web
+      test: npm test
       build: npm run build

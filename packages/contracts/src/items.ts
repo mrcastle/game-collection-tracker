@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { locationSummarySchema, locationTypeSchema } from './locations.ts';
+import { gameParamsSchema } from './games.ts';
 
 export const sectionSchema = z.object({
   slug: z.string(),
@@ -9,58 +9,49 @@ export const sectionSchema = z.object({
 });
 export type Section = z.infer<typeof sectionSchema>;
 
+export const attributeValueSchema = z.union([z.string(), z.array(z.string())]);
+export type AttributeValue = z.infer<typeof attributeValueSchema>;
+
 export const itemSourceSchema = z.object({
   locationId: z.number().int(),
   location: z.string(),
-  locationType: locationTypeSchema,
   /** Drop chance in percent, as published in the source data. */
   chance: z.number(),
 });
 export type ItemSource = z.infer<typeof itemSourceSchema>;
 
+export const itemLinkSchema = z.object({
+  label: z.string(),
+  url: z.url(),
+});
+
 export const itemSummarySchema = z.object({
   id: z.number().int(),
   name: z.string(),
-  type: z.string().nullable(),
-  rarity: z.string().nullable(),
+  category: z.string(),
   section: sectionSchema.nullable(),
+  /** Values by attribute key. The game's category definitions say how to show them. */
+  attributes: z.record(z.string(), attributeValueSchema),
   bestSource: itemSourceSchema.nullable(),
   owned: z.boolean(),
 });
 export type ItemSummary = z.infer<typeof itemSummarySchema>;
 
 export const itemDetailSchema = itemSummarySchema.extend({
-  polarity: z.string().nullable(),
-  maxRankStats: z.array(z.string()),
-  wikiUrl: z.string().nullable(),
   sources: z.array(itemSourceSchema),
+  links: z.array(itemLinkSchema),
 });
 export type ItemDetail = z.infer<typeof itemDetailSchema>;
 
 export const listItemsQuerySchema = z.object({
-  type: z.string().min(1).optional(),
-  missing: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
+  category: z.string().min(1).optional(),
 });
+export type ListItemsQuery = z.infer<typeof listItemsQuerySchema>;
 
 export const searchItemsQuerySchema = z.object({
   q: z.string().trim().min(1),
 });
 
-export const itemParamsSchema = z.object({
-  game: z.string().min(1),
+export const itemParamsSchema = gameParamsSchema.extend({
   itemId: z.coerce.number().int().positive(),
 });
-
-export const locationItemSchema = itemSummarySchema.extend({
-  /** Drop chance at this location, in percent. */
-  chance: z.number(),
-});
-export type LocationItem = z.infer<typeof locationItemSchema>;
-
-export const locationDetailSchema = locationSummarySchema.extend({
-  items: z.array(locationItemSchema),
-});
-export type LocationDetail = z.infer<typeof locationDetailSchema>;

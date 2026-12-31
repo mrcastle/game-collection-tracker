@@ -1,0 +1,12 @@
+.group {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.group summary {
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--muted);
+}
