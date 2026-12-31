@@ -1,0 +1,4 @@
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+ignoreUntil = 2027-06-30
+reason = "esbuild dev server CORS issue. Only drizzle-kit (dev-only) pulls in the old esbuild, and it never starts that server."
